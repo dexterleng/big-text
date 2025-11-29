@@ -19,6 +19,10 @@
       flex-direction: column;
       min-height: 100vh;
     }
+    body.theme-light {
+      background: #f7f7f7;
+      color: #0b0d13;
+    }
     header {
       background: #161924;
       border-bottom: 1px solid #23283a;
@@ -26,6 +30,11 @@
       -webkit-flex: 0 0 auto;
       flex: 0 0 auto;
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    body.theme-light header {
+      background: #ededf3;
+      border-bottom: 1px solid #d9d9e3;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
     }
     form {
       display: -webkit-flex;
@@ -42,6 +51,9 @@
       color: #a3acc4;
       white-space: nowrap;
     }
+    body.theme-light label {
+      color: #3c4255;
+    }
     input[type="text"] {
       -webkit-flex: 1 1 240px;
       flex: 1 1 240px;
@@ -54,8 +66,16 @@
       min-width: 0;
       outline: none;
     }
+    body.theme-light input[type="text"] {
+      border: 1px solid #c8ccdb;
+      background: #ffffff;
+      color: #0b0d13;
+    }
     input[type="text"]::placeholder {
       color: #6b7390;
+    }
+    body.theme-light input[type="text"]::placeholder {
+      color: #7c8297;
     }
     button {
       padding: 12px 16px;
@@ -72,6 +92,17 @@
     }
     button:active {
       background: #1a1f2f;
+    }
+    body.theme-light button {
+      background: #f5f5fb;
+      border: 1px solid #c8ccdb;
+      color: #0b0d13;
+    }
+    body.theme-light button:hover {
+      background: #e9e9f3;
+    }
+    body.theme-light button:active {
+      background: #dedeea;
     }
     #display-area {
       -webkit-flex: 1 1 auto;
@@ -94,11 +125,15 @@
       font-weight: 800;
       line-height: 1.05;
       color: #fdfdfd;
-      background: #0b0d13;
+      background: transparent;
       border-radius: 18px;
       padding: 28px;
       word-break: break-word;
       overflow: hidden;
+    }
+    body.theme-light #display {
+      background: transparent;
+      color: #0b0d13;
     }
     @media (max-width: 640px) {
       #display {
@@ -115,7 +150,13 @@
     <form id="textForm">
       <label for="nameInput">Enter text:</label>
       <input id="nameInput" type="text" placeholder="Type the name to show" autocomplete="off" autofocus>
-      <div style="display: -webkit-flex; display: flex; gap: 10px;">
+      <div style="display: -webkit-flex; display: flex; gap: 10px; flex-wrap: wrap;">
+        <label for="fontSizeInput" style="color: inherit; font-size: 14px; display: -webkit-flex; display: flex; align-items: center; gap: 6px;">
+          Size
+          <input id="fontSizeInput" type="range" min="60" max="260" step="2" value="180" style="width: 120px;">
+        </label>
+        <button type="button" id="themeBtn" aria-label="Toggle theme">Light</button>
+        <button type="button" id="exportBtn">Export Image</button>
         <button type="submit">Show</button>
         <button type="button" id="clearBtn">Clear</button>
       </div>
@@ -133,8 +174,14 @@
       var displayBox = document.getElementById('display');
       var clearBtn = document.getElementById('clearBtn');
       var controls = document.getElementById('controls');
+      var themeBtn = document.getElementById('themeBtn');
+      var exportBtn = document.getElementById('exportBtn');
+      var fontSizeInput = document.getElementById('fontSizeInput');
       var storageKey = 'airport-sign-text';
+      var themeKey = 'airport-sign-theme';
+      var sizeKey = 'airport-sign-size';
       var controlsVisible = true;
+      var userSize = 180;
 
       function setDisplay(text) {
         var value = text || 'Name goes here';
@@ -153,7 +200,7 @@
         var container = document.getElementById('display-area');
         if (!container) return;
 
-        var maxSize = 200;
+        var maxSize = userSize;
         var minSize = 48;
         var current = maxSize;
         displayBox.style.fontSize = current + 'px';
@@ -174,6 +221,85 @@
         }
       }
 
+      function applyTheme(mode) {
+        var body = document.body;
+        var light = mode === 'light';
+        if (light) {
+          body.className = 'theme-light';
+          themeBtn.textContent = 'Dark';
+        } else {
+          body.className = '';
+          themeBtn.textContent = 'Light';
+        }
+        try {
+          if (window.localStorage) {
+            localStorage.setItem(themeKey, light ? 'light' : 'dark');
+          }
+        } catch (err) {
+          // ignore
+        }
+      }
+
+      function exportImage() {
+        var area = document.getElementById('display-area');
+        if (!area) return;
+        var rect = area.getBoundingClientRect();
+        var width = Math.max(600, Math.floor(rect.width));
+        var height = Math.max(300, Math.floor(rect.height));
+        var canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        var ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        var styles = window.getComputedStyle(displayBox);
+        var bg = styles.backgroundColor || '#0b0d13';
+        var color = styles.color || '#fdfdfd';
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, width, height);
+
+        var text = displayBox.textContent || '';
+        var fontFamily = '"Helvetica Neue", Arial, sans-serif';
+        var size = userSize;
+
+        var maxAttempts = 80;
+        var attempt = 0;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = color;
+        ctx.font = '800 ' + size + 'px ' + fontFamily;
+
+        while (attempt < maxAttempts && (ctx.measureText(text).width > width * 0.9 || size * 1.2 > height)) {
+          size -= 4;
+          if (size < 24) {
+            size = 24;
+            break;
+          }
+          ctx.font = '800 ' + size + 'px ' + fontFamily;
+          attempt += 1;
+        }
+
+        ctx.font = '800 ' + size + 'px ' + fontFamily;
+        ctx.fillText(text, width / 2, height / 2);
+
+        try {
+          var data = canvas.toDataURL('image/png');
+          var link = document.createElement('a');
+          link.href = data;
+          link.download = 'pickup-sign.png';
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        } catch (err) {
+          try {
+            window.open(canvas.toDataURL('image/png'), '_blank');
+          } catch (openErr) {
+            // give up silently
+          }
+        }
+      }
+
       var saved = '';
       try {
         if (window.localStorage) {
@@ -182,6 +308,34 @@
       } catch (err) {
         saved = '';
       }
+
+      var savedTheme = 'dark';
+      try {
+        if (window.localStorage) {
+          savedTheme = localStorage.getItem(themeKey) || 'dark';
+        }
+      } catch (err) {
+        savedTheme = 'dark';
+      }
+
+      var savedSize = '';
+      try {
+        if (window.localStorage) {
+          savedSize = localStorage.getItem(sizeKey) || '';
+        }
+      } catch (err) {
+        savedSize = '';
+      }
+
+      if (savedSize) {
+        var parsed = parseInt(savedSize, 10);
+        if (!isNaN(parsed)) {
+          userSize = parsed;
+          fontSizeInput.value = parsed;
+        }
+      }
+
+      applyTheme(savedTheme === 'light' ? 'light' : 'dark');
 
       if (saved) {
         input.value = saved;
@@ -199,6 +353,27 @@
         setDisplay('');
         input.focus();
       };
+
+      themeBtn.onclick = function () {
+        var next = document.body.className === 'theme-light' ? 'dark' : 'light';
+        applyTheme(next);
+      };
+
+      fontSizeInput.oninput = function () {
+        var val = parseInt(fontSizeInput.value, 10);
+        if (isNaN(val)) return;
+        userSize = val;
+        try {
+          if (window.localStorage) {
+            localStorage.setItem(sizeKey, String(userSize));
+          }
+        } catch (err) {
+          // ignore
+        }
+        fitText();
+      };
+
+      exportBtn.onclick = exportImage;
 
       function toggleControls() {
         controlsVisible = !controlsVisible;
