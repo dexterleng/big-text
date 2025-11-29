@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pickup Sign</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      background: #0e1016;
+      color: #f7f7f7;
+      display: -webkit-flex;
+      display: flex;
+      -webkit-flex-direction: column;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      background: #161924;
+      border-bottom: 1px solid #23283a;
+      padding: 12px 14px;
+      -webkit-flex: 0 0 auto;
+      flex: 0 0 auto;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+    form {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-flex-wrap: wrap;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    label {
+      font-size: 16px;
+      margin-right: 6px;
+      color: #a3acc4;
+      white-space: nowrap;
+    }
+    input[type="text"] {
+      -webkit-flex: 1 1 240px;
+      flex: 1 1 240px;
+      padding: 12px 14px;
+      font-size: 20px;
+      border-radius: 10px;
+      border: 1px solid #2a3044;
+      background: #0f1320;
+      color: #f7f7f7;
+      min-width: 0;
+      outline: none;
+    }
+    input[type="text"]::placeholder {
+      color: #6b7390;
+    }
+    button {
+      padding: 12px 16px;
+      border: 1px solid #2a3044;
+      border-radius: 10px;
+      background: #1d2233;
+      color: #f7f7f7;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #22283b;
+    }
+    button:active {
+      background: #1a1f2f;
+    }
+    #display-area {
+      -webkit-flex: 1 1 auto;
+      flex: 1 1 auto;
+      display: -webkit-flex;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 22px;
+    }
+    #display {
+      width: 100%;
+      height: 100%;
+      display: -webkit-flex;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 180px;
+      font-weight: 800;
+      line-height: 1.05;
+      color: #fdfdfd;
+      background: #0b0d13;
+      border-radius: 18px;
+      padding: 28px;
+      word-break: break-word;
+      overflow: hidden;
+    }
+    @media (max-width: 640px) {
+      #display {
+        font-size: 120px;
+      }
+      input[type="text"] {
+        font-size: 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header id="controls">
+    <form id="textForm">
+      <label for="nameInput">Enter text:</label>
+      <input id="nameInput" type="text" placeholder="Type the name to show" autocomplete="off" autofocus>
+      <div style="display: -webkit-flex; display: flex; gap: 10px;">
+        <button type="submit">Show</button>
+        <button type="button" id="clearBtn">Clear</button>
+      </div>
+    </form>
+  </header>
+
+  <main id="display-area">
+    <div id="display">Name goes here</div>
+  </main>
+
+  <script>
+    (function () {
+      var input = document.getElementById('nameInput');
+      var form = document.getElementById('textForm');
+      var displayBox = document.getElementById('display');
+      var clearBtn = document.getElementById('clearBtn');
+      var controls = document.getElementById('controls');
+      var storageKey = 'airport-sign-text';
+      var controlsVisible = true;
+
+      function setDisplay(text) {
+        var value = text || 'Name goes here';
+        displayBox.textContent = value;
+        try {
+          if (window.localStorage) {
+            localStorage.setItem(storageKey, text);
+          }
+        } catch (err) {
+          // Ignore storage errors on older browsers or in private mode.
+        }
+        fitText();
+      }
+
+      function fitText() {
+        var container = document.getElementById('display-area');
+        if (!container) return;
+
+        var maxSize = 200;
+        var minSize = 48;
+        var current = maxSize;
+        displayBox.style.fontSize = current + 'px';
+
+        var attempts = 0;
+        var limit = 120;
+        var box = container.getBoundingClientRect();
+
+        // Shrink the text until it fits inside the display area.
+        while (attempts < limit && (displayBox.scrollWidth > box.width - 24 || displayBox.scrollHeight > box.height - 24)) {
+          current -= 2;
+          if (current < minSize) {
+            current = minSize;
+            break;
+          }
+          displayBox.style.fontSize = current + 'px';
+          attempts += 1;
+        }
+      }
+
+      var saved = '';
+      try {
+        if (window.localStorage) {
+          saved = localStorage.getItem(storageKey) || '';
+        }
+      } catch (err) {
+        saved = '';
+      }
+
+      if (saved) {
+        input.value = saved;
+      }
+      setDisplay(saved);
+
+      form.onsubmit = function (event) {
+        event.preventDefault();
+        setDisplay(input.value.trim());
+        input.blur();
+      };
+
+      clearBtn.onclick = function () {
+        input.value = '';
+        setDisplay('');
+        input.focus();
+      };
+
+      function toggleControls() {
+        controlsVisible = !controlsVisible;
+        controls.style.display = controlsVisible ? 'block' : 'none';
+        fitText();
+      }
+
+      displayBox.onclick = toggleControls;
+
+      window.addEventListener('resize', fitText);
+    })();
+  </script>
+</body>
+</html>
